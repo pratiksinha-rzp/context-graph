@@ -23,6 +23,15 @@ func main() {
 	mux.HandleFunc("GET /api/v1/repositories/{id}", handlers.GetRepositoryHandler(db))
 
 	mux.HandleFunc(
+		"GET /api/v1/repositories/{id}/entities",
+		handlers.SearchEntitiesHandler(db),
+	)
+
+	mux.HandleFunc(
+		"GET /api/v1/repositories/{id}/entities/{entity_id}",
+		handlers.GetEntityDetailsHandler(db),
+	)
+	mux.HandleFunc(
 		"GET /api/v1/repositories/{id}/graph/dependencies",
 		handlers.GetEntityDependenciesHandler(db),
 	)
