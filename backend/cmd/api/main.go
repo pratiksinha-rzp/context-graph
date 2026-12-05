@@ -36,6 +36,11 @@ func main() {
 		handlers.GetEntityDependenciesHandler(db),
 	)
 
+	mux.HandleFunc(
+		"GET /api/v1/repositories/{id}/entities/{entity_id}/callers",
+		handlers.GetEntityCallersHandler(db),
+	)
+
 	server := &http.Server{
 		Addr:    ":8080",
 		Handler: mux,

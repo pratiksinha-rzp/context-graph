@@ -87,3 +87,44 @@ func GetEntityDependenciesHandler(db *pgxpool.Pool) http.HandlerFunc {
 		json.NewEncoder(w).Encode(result)
 	}
 }
+
+// GetEntityCallersHandler returns internal entities that call the selected entity.
+func GetEntityCallersHandler(db *pgxpool.Pool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		repositoryID := r.PathValue("id")
+		entityID := r.PathValue("entity_id")
+
+		if repositoryID == "" || entityID == "" {
+			http.Error(
+				w,
+				"Repository ID and entity_id are required",
+				http.StatusBadRequest,
+			)
+			return
+		}
+
+		result, err := repositories.GetEntityCallers(
+			r.Context(),
+			db,
+			repositoryID,
+			entityID,
+		)
+
+		if err != nil {
+			if errors.Is(err, repositories.ErrEntityNotFound) {
+				http.Error(w, "Entity not found in repository", http.StatusNotFound)
+				return
+			}
+
+			http.Error(
+				w,
+				"Failed to fetch entity callers",
+				http.StatusInternalServerError,
+			)
+			return
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(result)
+	}
+}
