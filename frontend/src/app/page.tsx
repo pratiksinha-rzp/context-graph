@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
 import EntitySearch from "@/components/EntitySearch";
+import CodeViewer from "@/components/CodeViewer";
 
 import {
   ReactFlow,
@@ -18,7 +19,6 @@ import {
 
 import {
   Network,
-  Search,
   GitBranch,
   Box,
   Code2,
@@ -60,6 +60,9 @@ function Home() {
   const [graphError, setGraphError] = useState<string | null>(null);
 
   const requestSequenceRef = useRef(0);
+
+  // Source code viewer
+  const [showCodeViewer, setShowCodeViewer] = useState(false);
 
   const [search, setSearch] = useState("");
   const [showExternal, setShowExternal] = useState(true);
@@ -129,6 +132,7 @@ function Home() {
         setNodes(graph.nodes);
         setEdges(graph.edges);
         setSelectedNode(selected);
+        setShowCodeViewer(false);
 
         requestAnimationFrame(() => {
           requestAnimationFrame(() => {
@@ -380,6 +384,7 @@ function Home() {
     setShowExternal(true);
     setFocusedNodeId(null);
     setFocusedNodeIds(null);
+    setShowCodeViewer(false);
     void loadGraph(INITIAL_ENTITY_ID);
   }
 
@@ -405,6 +410,7 @@ function Home() {
       callers={callers}
       onSelect={selectEntity}
       onFocus={focusNode}
+      onViewSource={() => setShowCodeViewer(true)}
       onClose={() => {
         setShowInspector(false);
         setMobilePanel(null);
@@ -527,10 +533,11 @@ function Home() {
             <div className="flex shrink-0 items-center gap-1 sm:gap-2">
               <button
                 onClick={() => setShowExternal((value) => !value)}
-                className={`rounded-md border px-2 py-1.5 text-[10px] sm:px-2.5 sm:text-[11px] ${showExternal
+                className={`rounded-md border px-2 py-1.5 text-[10px] sm:px-2.5 sm:text-[11px] ${
+                  showExternal
                     ? "border-[#3b82f6]/40 bg-blue-500/10 text-blue-300"
                     : "border-[#30394a] text-[#8993a5]"
-                  }`}
+                }`}
               >
                 External
               </button>
@@ -687,6 +694,42 @@ function Home() {
           </aside>
         )}
       </div>
+
+      {/* Source Code Viewer */}
+      {showCodeViewer && selectedNode && (
+  <CodeViewer
+    repositoryId={REPOSITORY_ID}
+    entityId={selectedNode.id}
+    onClose={() => setShowCodeViewer(false)}
+    onNavigateToEntity={async (name) => {
+      const params = new URLSearchParams({
+        repositoryId: REPOSITORY_ID,
+        query: name,
+      });
+
+      const response = await fetch(`/api/entities?${params}`, {
+        cache: "no-store",
+      });
+
+      if (!response.ok) {
+        throw new Error("Entity search failed");
+      }
+
+      const payload = await response.json();
+
+      const match = payload.entities?.find(
+        (entity: { name: string; entity_type: string }) =>
+          entity.name.toLowerCase() === name.toLowerCase() &&
+          !entity.entity_type.startsWith("external")
+      );
+
+      if (!match) return false;
+
+      await loadGraph(match.id);
+      return true;
+    }}
+  />
+)}
     </main>
   );
 }
@@ -776,10 +819,11 @@ function ExplorerPanel({
             <button
               key={node.id}
               onClick={() => onSelect(node.id)}
-              className={`flex min-h-10 w-full items-center gap-2 rounded-md px-2 py-2 text-left text-xs transition-colors ${selectedNode?.id === node.id
+              className={`flex min-h-10 w-full items-center gap-2 rounded-md px-2 py-2 text-left text-xs transition-colors ${
+                selectedNode?.id === node.id
                   ? "bg-blue-500/10 text-blue-300"
                   : "text-[#aab4c5] hover:bg-[#1c2432]"
-                }`}
+              }`}
             >
               <Code2
                 size={14}
@@ -814,6 +858,7 @@ function InspectorPanel({
   callers,
   onSelect,
   onFocus,
+  onViewSource,
   onClose,
 }: {
   selectedNode: Node<EntityData> | null;
@@ -822,8 +867,11 @@ function InspectorPanel({
   callers: Edge[];
   onSelect: (id: string) => void;
   onFocus: (node: Node<EntityData>) => void;
+  onViewSource: () => void;
   onClose: () => void;
 }) {
+  const isExternal = selectedNode?.data.kind.startsWith("External") ?? false;
+
   return (
     <div className="flex min-h-0 w-full flex-1 flex-col">
       <div className="flex h-12 shrink-0 items-center justify-between border-b border-[#252d3b] px-4">
@@ -871,12 +919,22 @@ function InspectorPanel({
 
           <InspectorLabel>DEFINITION</InspectorLabel>
 
-          <div className="mb-5 flex items-start gap-2 rounded-md border border-[#252d3b] bg-[#090b10] p-3">
+          <div className="mb-3 flex items-start gap-2 rounded-md border border-[#252d3b] bg-[#090b10] p-3">
             <FileCode2 size={15} className="mt-0.5 shrink-0 text-[#8993a5]" />
             <span className="break-all text-[11px] leading-5 text-[#cbd5e1]">
               {selectedNode.data.file}
             </span>
           </div>
+
+          {!isExternal && (
+            <button
+              onClick={onViewSource}
+              className="mb-5 flex min-h-10 w-full items-center justify-center gap-2 rounded-md border border-[#30394a] bg-[#1c2432] px-3 py-2 text-xs font-medium text-[#cbd5e1] transition-colors hover:border-blue-500/50 hover:bg-blue-500/10 hover:text-blue-300"
+            >
+              <FileCode2 size={14} />
+              View Source Code
+            </button>
+          )}
 
           <InspectorLabel>
             <span className="flex items-center gap-2">
