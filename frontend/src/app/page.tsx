@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
+import EntitySearch from "@/components/EntitySearch";
 
 import {
   ReactFlow,
@@ -450,17 +451,14 @@ function Home() {
         </div>
 
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-          <div className="flex h-9 w-[min(34vw,220px)] items-center gap-2 rounded-md border border-[#252d3b] bg-[#090b10] px-2 sm:w-64 sm:px-3">
-            <Search size={14} className="shrink-0 text-[#8993a5]" />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search graph..."
-              className="w-full min-w-0 bg-transparent text-xs outline-none placeholder:text-[#657084]"
+          <div className="w-[min(34vw,220px)] sm:w-64">
+            <EntitySearch
+              repositoryId={REPOSITORY_ID}
+              onSelect={(entity) => {
+                setMobilePanel("inspector");
+                void loadGraph(entity.id);
+              }}
             />
-            <span className="hidden text-[10px] text-[#657084] sm:block">
-              ⌘ K
-            </span>
           </div>
 
           <button
@@ -529,11 +527,10 @@ function Home() {
             <div className="flex shrink-0 items-center gap-1 sm:gap-2">
               <button
                 onClick={() => setShowExternal((value) => !value)}
-                className={`rounded-md border px-2 py-1.5 text-[10px] sm:px-2.5 sm:text-[11px] ${
-                  showExternal
+                className={`rounded-md border px-2 py-1.5 text-[10px] sm:px-2.5 sm:text-[11px] ${showExternal
                     ? "border-[#3b82f6]/40 bg-blue-500/10 text-blue-300"
                     : "border-[#30394a] text-[#8993a5]"
-                }`}
+                  }`}
               >
                 External
               </button>
@@ -728,13 +725,12 @@ function ExplorerPanel({
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
-        <div className="mb-3 flex h-10 items-center gap-2 rounded-md border border-[#252d3b] bg-[#090b10] px-3">
-          <Search size={14} className="text-[#657084]" />
-          <input
-            placeholder="Find entities..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full bg-transparent text-xs outline-none placeholder:text-[#657084]"
+        <div className="mb-3">
+          <EntitySearch
+            repositoryId={REPOSITORY_ID}
+            onSelect={(entity) => {
+              onSelect(entity.id);
+            }}
           />
         </div>
 
@@ -780,11 +776,10 @@ function ExplorerPanel({
             <button
               key={node.id}
               onClick={() => onSelect(node.id)}
-              className={`flex min-h-10 w-full items-center gap-2 rounded-md px-2 py-2 text-left text-xs transition-colors ${
-                selectedNode?.id === node.id
+              className={`flex min-h-10 w-full items-center gap-2 rounded-md px-2 py-2 text-left text-xs transition-colors ${selectedNode?.id === node.id
                   ? "bg-blue-500/10 text-blue-300"
                   : "text-[#aab4c5] hover:bg-[#1c2432]"
-              }`}
+                }`}
             >
               <Code2
                 size={14}
