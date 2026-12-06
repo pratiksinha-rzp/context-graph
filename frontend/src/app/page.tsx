@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -92,7 +93,6 @@ function Home() {
       setLoading(true);
       setGraphError(null);
 
-      // Clear focus mode when loading another entity graph.
       setFocusedNodeId(null);
       setFocusedNodeIds(null);
       focusLockRef.current = false;
@@ -200,7 +200,6 @@ function Home() {
         clearTimeout(focusUnlockTimerRef.current);
       }
 
-      // Fit the focused subgraph after React Flow receives the filtered nodes.
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
           flowInstanceRef.current?.fitView({
@@ -271,13 +270,11 @@ function Home() {
     };
   }, [fitGraph]);
 
-  // Clicking a node loads its graph from the backend.
+  // Single-click: load the selected entity's dependency graph.
   const onNodeClick = useCallback(
     (_: MouseEvent, node: Node<EntityData>) => {
       setMobilePanel("inspector");
 
-      // External entities are already present in the current graph.
-      // They are not independently queryable as repository entities.
       if (node.data.kind.startsWith("External")) {
         setSelectedNode(node);
         return;
@@ -286,6 +283,23 @@ function Home() {
       void loadGraph(node.id);
     },
     [loadGraph],
+  );
+
+  // Double-click: open source code directly.
+  const onNodeDoubleClick = useCallback(
+    (_: MouseEvent, node: Node<EntityData>) => {
+      if (node.data.kind.startsWith("External")) return;
+
+      // Invalidate any pending graph request triggered by the first click.
+      requestSequenceRef.current += 1;
+
+      setLoading(false);
+      setGraphError(null);
+      setSelectedNode(node);
+      setMobilePanel("inspector");
+      setShowCodeViewer(true);
+    },
+    [],
   );
 
   // Apply search, external filter and focus filter together.
@@ -335,7 +349,6 @@ function Home() {
 
     setMobilePanel("inspector");
 
-    // Don't request external entities from the backend.
     if (entity.data.kind.startsWith("External")) {
       setSelectedNode(entity);
       return;
@@ -584,6 +597,7 @@ function Home() {
               onNodesChange={onNodesChange}
               onEdgesChange={onEdgesChange}
               onNodeClick={onNodeClick}
+              onNodeDoubleClick={onNodeDoubleClick}
               onInit={(instance) => {
                 flowInstanceRef.current = instance;
                 fitGraph();
@@ -657,7 +671,7 @@ function Home() {
               <span className="text-emerald-400">● Structs</span>
               <span className="text-orange-400">● External</span>
             </div>
-            <span>Drag to move · Scroll to zoom · Select to inspect</span>
+            <span>Drag to move · Scroll to zoom · Select to inspect · Double-click to view source</span>
           </div>
         </section>
 
@@ -697,39 +711,39 @@ function Home() {
 
       {/* Source Code Viewer */}
       {showCodeViewer && selectedNode && (
-  <CodeViewer
-    repositoryId={REPOSITORY_ID}
-    entityId={selectedNode.id}
-    onClose={() => setShowCodeViewer(false)}
-    onNavigateToEntity={async (name) => {
-      const params = new URLSearchParams({
-        repositoryId: REPOSITORY_ID,
-        query: name,
-      });
+        <CodeViewer
+          repositoryId={REPOSITORY_ID}
+          entityId={selectedNode.id}
+          onClose={() => setShowCodeViewer(false)}
+          onNavigateToEntity={async (name) => {
+            const params = new URLSearchParams({
+              repositoryId: REPOSITORY_ID,
+              query: name,
+            });
 
-      const response = await fetch(`/api/entities?${params}`, {
-        cache: "no-store",
-      });
+            const response = await fetch(`/api/entities?${params}`, {
+              cache: "no-store",
+            });
 
-      if (!response.ok) {
-        throw new Error("Entity search failed");
-      }
+            if (!response.ok) {
+              throw new Error("Entity search failed");
+            }
 
-      const payload = await response.json();
+            const payload = await response.json();
 
-      const match = payload.entities?.find(
-        (entity: { name: string; entity_type: string }) =>
-          entity.name.toLowerCase() === name.toLowerCase() &&
-          !entity.entity_type.startsWith("external")
-      );
+            const match = payload.entities?.find(
+              (entity: { name: string; entity_type: string }) =>
+                entity.name.toLowerCase() === name.toLowerCase() &&
+                !entity.entity_type.startsWith("external"),
+            );
 
-      if (!match) return false;
+            if (!match) return false;
 
-      await loadGraph(match.id);
-      return true;
-    }}
-  />
-)}
+            await loadGraph(match.id);
+            return true;
+          }}
+        />
+      )}
     </main>
   );
 }
